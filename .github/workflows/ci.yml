@@ -16,7 +16,23 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install --upgrade pip && pip install -r requirements.txt pytest pytest-asyncio
-      - run: python -m pytest 
+      - run: python -m pytest
+        env:
+          NEON_DATABASE_URL: postgresql://test:test@localhost:5432/test_db
+          NEON_DIRECT_URL: postgresql://test:test@localhost:5432/test_db
+          SUPABASE_URL: https://supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: test-service-role-key
+          SUPABASE_STORAGE_BUCKET: test-invoices
+          SUPABASE_ARCHIVE_BUCKET: test-archive
+          SUPABASE_SIGNED_URL_TTL: "3600"
+          SUPERVISOR_API_KEY: test-supervisor-key
+          MODEL_NAME_SUPERVISOR: gemini-3.8-flash
+          SUPERVISOR_BACKUP_API_KEY: test-supervisor-backup-key
+          MODEL_NAME_SUPERVISOR_BACKUP: gemini-3.5-flash-lite
+          GOOGLE_API_KEY: test-google-key
+          MODEL_NAME: gemini-3.8-flash
+          BACKUP_API_KEY: test-backup-key
+          MODEL_NAME_BACKUP: gemini-3.5-flash-lite
 
   frontend:
     runs-on: ubuntu-latest
