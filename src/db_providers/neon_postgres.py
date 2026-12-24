@@ -43,18 +43,22 @@ def get_neon_pool() -> ConnectionPool:
 
     pool: ConnectionPool | None = None
     try:
-        pool = ConnectionPool(
-            conninfo=settings.neon_database_url.get_secret_value(),
-            min_size=settings.db_pool_min_size,
-            max_size=settings.db_pool_max_size,
-            timeout=10.0,
-            check=ConnectionPool.check_connection,
-            max_idle=300,
-            kwargs={
+        pool_kwargs: dict[str, Any] = {
+            "conninfo": settings.neon_database_url.get_secret_value(),
+            "min_size": settings.db_pool_min_size,
+            "max_size": settings.db_pool_max_size,
+            "timeout": 10.0,
+            "max_idle": 300,
+            "kwargs": {
                 "autocommit": False,
                 "prepare_threshold": None,  # Mandatory for PgBouncer / Neon pooler
             },
-        )
+        }
+        check_fn = getattr(ConnectionPool, "check_connection", None)
+        if callable(check_fn):
+            pool_kwargs["check"] = check_fn
+
+        pool = ConnectionPool(**pool_kwargs)
         pool.open(wait=True, timeout=30.0)
         _db_pool = pool
         logger.info("Neon PostgreSQL connection pool initialized successfully.")
