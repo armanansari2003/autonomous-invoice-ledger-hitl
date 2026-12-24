@@ -16,7 +16,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install --upgrade pip && pip install -r requirements.txt pytest pytest-asyncio
-      - run: pytest -v
+      - run: python -m pytest 
 
   frontend:
     runs-on: ubuntu-latest
