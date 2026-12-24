@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import ValidationError
 
@@ -17,6 +17,23 @@ from src.services.ledger_export_service import generate_export_batch_id, generat
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics & KPIs"])
+
+
+def parse_export_query_params(request: Request) -> LedgerExportQueryParams:
+    try:
+        params = LedgerExportQueryParams(**dict(request.query_params))
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=exc.errors(include_url=False),
+        ) from exc
+
+    if params.date_from and params.date_to and params.date_from > params.date_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="date_from cannot be after date_to",
+        )
+    return params
 
 
 @router.get(
@@ -62,12 +79,13 @@ async def analytics_overview_endpoint(
     "/export",
     responses={
         404: {"model": ErrorResponse, "description": "No verified invoices found"},
+        422: {"model": ErrorResponse, "description": "Invalid export query parameters"},
         503: {"model": ErrorResponse, "description": "Database temporarily unavailable"},
     },
     summary="Export Verified Ledger as CSV, Excel (.xlsx), or Tally Prime XML",
 )
 async def export_verified_ledger_endpoint(
-    params: LedgerExportQueryParams = Depends(),
+    params: LedgerExportQueryParams = Depends(parse_export_query_params),
 ) -> Response:
     """Streams verified invoices as a downloadable CSV, Excel, or Tally Prime XML file."""
     try:
