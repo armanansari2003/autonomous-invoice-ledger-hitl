@@ -7,16 +7,56 @@ It ingests invoices from single or bulk web uploads (up to 50 files), Telegram, 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Web[Web Upload / Bulk Batch up to 50] --> Batch[Shared Batch Ingestion Engine]
-    TG[Telegram Bot: Polling / Webhook] --> Batch
-    Email[Gmail IMAP Poller] --> Batch
-    Batch --> Gate1[Gate 1: Magic Bytes + SHA-256 + Visual pHash]
-    Gate1 --> Store[Supabase Private Bucket + Neon PostgreSQL]
-    Store --> Graph[LangGraph: supervisor -> parser -> validator -> hitl_ledger]
-    Graph --> HITL[Next.js HITL Review Dashboard]
-    HITL --> Notify[Telegram & Threaded SMTP Replies]
-    HITL --> Export[CSV / 2-Sheet XLSX / Tally Prime XML]
+flowchart TB
+    subgraph IN["1. Omnichannel Ingestion"]
+        Web["Next.js Web Upload<br/>Single or Bulk Batch (up to 50 files)"]
+        TG["Telegram Bot<br/>Polling or Webhook"]
+        Email["Gmail IMAP Poller<br/>BODY.PEEK + Inline Logo Filter"]
+    end
+
+    subgraph GATE["2. Shared Batch Engine & Gate 1 Defense"]
+        Batch["ingest_document_batch<br/>Bounded Concurrency & Fault Isolation"]
+        Validate["Magic Bytes & 15 MB Check<br/>PDF, PNG, JPEG, WEBP"]
+        Dedup{"SHA-256 or BIT(64)<br/>Visual pHash Match?"}
+        Blocked["Reject Duplicate<br/>Zero Storage / Zero LLM Tokens"]
+    end
+
+    subgraph STORE["3. Storage & State Persistence"]
+        Bucket[("Supabase Private Bucket<br/>Signed-URL Preview")]
+        Neon[("Neon PostgreSQL<br/>document_jobs, verified_invoices & Checkpoints")]
+    end
+
+    subgraph AGENT["4. LangGraph Multi-Agent Pipeline"]
+        Sup["supervisor"]
+        Parser["parser_worker<br/>Structured Vision Extraction"]
+        Val["validator_worker<br/>Deterministic Math & Audit Rules"]
+        Ledger["hitl_ledger_worker<br/>FastMCP Ledger Tools"]
+    end
+
+    subgraph OUT["5. Human Review, Replies & Accounting Exports"]
+        HITL["Next.js HITL Dashboard<br/>Light/Dark UI, Editable Lines & KPIs"]
+        Notify["Outbound Channel Notifier<br/>Telegram & Threaded SMTP Replies"]
+        Export["Idempotent Ledger Exports<br/>CSV, 2-Sheet XLSX & Tally Prime XML"]
+    end
+
+    Web --> Batch
+    TG --> Batch
+    Email --> Batch
+    Batch --> Validate --> Dedup
+    Dedup -- "Yes" --> Blocked
+    Dedup -- "No" --> Bucket
+    Dedup -- "No" --> Neon
+    Neon <--> Sup
+    Bucket -. "In-memory bytes" .-> Parser
+    Sup --> Parser --> Val
+    Val -- "Retry needed" --> Sup
+    Val -- "Exception / Review" --> Ledger
+    Val -- "Clean Pass" --> Ledger
+    Ledger <-- "Interrupt / Approve / Reject" --> HITL
+    HITL -- "Approve / Reject" --> Notify
+    Ledger --> Neon
+    Neon --> Export
+
 ```
 
 ## Key Capabilities
