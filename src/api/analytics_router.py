@@ -23,17 +23,20 @@ def parse_export_query_params(request: Request) -> LedgerExportQueryParams:
     try:
         params = LedgerExportQueryParams(**dict(request.query_params))
     except ValidationError as exc:
+        errors = exc.errors(include_url=False)
+        message = errors[0].get("msg", "Invalid export query parameters.") if errors else "Invalid export query parameters."
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(include_url=False),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=message,
         ) from exc
 
     if params.date_from and params.date_to and params.date_from > params.date_to:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="date_from cannot be after date_to",
         )
     return params
+
 
 
 @router.get(
