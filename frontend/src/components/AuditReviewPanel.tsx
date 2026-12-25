@@ -398,8 +398,12 @@ export function AuditReviewPanel({
                             disabled={!isReviewable || isSubmitting}
                             value={form.vendor_name ?? ""}
                             onChange={(e) => updateField("vendor_name", e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-xs font-medium focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 dark:bg-slate-800 dark:disabled:bg-slate-800/50 ${(form.vendor_name ?? "").trim().toUpperCase() === "UNKNOWN"
+                                ? "border-amber-400 text-amber-900 disabled:text-amber-800 dark:border-amber-500/80 dark:text-amber-200 dark:disabled:text-amber-300"
+                                : "border-slate-200 text-slate-900 disabled:text-slate-600 dark:border-slate-700 dark:text-slate-100 dark:disabled:text-slate-400"
+                                }`}
                         />
+
                     </div>
 
                     <div>
@@ -415,8 +419,12 @@ export function AuditReviewPanel({
                             disabled={!isReviewable || isSubmitting}
                             value={form.invoice_number ?? ""}
                             onChange={(e) => updateField("invoice_number", e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                            className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 dark:bg-slate-800 dark:disabled:bg-slate-800/50 ${(form.invoice_number ?? "").trim().toUpperCase() === "UNKNOWN"
+                                ? "border-amber-400 text-amber-900 disabled:text-amber-800 dark:border-amber-500/80 dark:text-amber-200 dark:disabled:text-amber-300"
+                                : "border-slate-200 text-slate-900 disabled:text-slate-600 dark:border-slate-700 dark:text-slate-100 dark:disabled:text-slate-400"
+                                }`}
                         />
+
                     </div>
 
                     <div>
