@@ -78,7 +78,7 @@ function formatAuditIssue(raw: unknown): string {
         const obj = raw as Record<string, unknown>;
         const text =
             obj.message ?? obj.reason ?? obj.detail ?? obj.description;
-        const prefixParts = [obj.severity, obj.code, obj.field]
+        const prefixParts = [obj.severity, obj.code, obj.field ?? obj.field_name]
             .filter(
                 (part): part is string =>
                     typeof part === "string" && part.trim().length > 0
@@ -136,14 +136,16 @@ export function AuditReviewPanel({
         [form, initialSnapshot]
     );
 
-    const mathStatus = useMemo(() => {
+        const mathStatus = useMemo(() => {
         const sub = safeNum(form.subtotal, 0);
         const tax = safeNum(form.tax_amount, 0);
         const tot = safeNum(form.total_amount, 0);
         const expected = Number((sub + tax).toFixed(2));
         const diff = Math.abs(Number((expected - tot).toFixed(2)));
+        const isZero = tot <= 0;
         return {
-            isBalanced: diff <= 0.02,
+            isBalanced: !isZero && diff <= 0.02,
+            isZero,
             expected,
             diff: Number(diff.toFixed(2)),
         };
@@ -526,9 +528,14 @@ export function AuditReviewPanel({
                         Math Check: Subtotal + Tax ={" "}
                         <strong className="tabular-nums">{mathStatus.expected.toFixed(2)}</strong>
                     </span>
-                    <span className="font-semibold tabular-nums">
-                        {mathStatus.isBalanced ? "Balanced ✓" : `Diff: ${mathStatus.diff.toFixed(2)}`}
-                    </span>
+                                     <span className="font-semibold tabular-nums">
+                     {mathStatus.isZero
+                         ? "Zero Total"
+                         : mathStatus.isBalanced
+                             ? "Balanced ✓"
+                             : `Diff: ${mathStatus.diff.toFixed(2)}`}
+                 </span>
+
                 </div>
 
                 {/* Editable Line Items Table */}
