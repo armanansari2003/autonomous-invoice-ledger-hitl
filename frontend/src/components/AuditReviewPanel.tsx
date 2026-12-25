@@ -70,6 +70,34 @@ function toEditableInvoice(raw?: ExtractedInvoice | null): ExtractedInvoice {
             : [],
     };
 }
+function formatAuditIssue(raw: unknown): string {
+    if (typeof raw === "string") {
+        return raw.trim();
+    }
+    if (raw && typeof raw === "object") {
+        const obj = raw as Record<string, unknown>;
+        const text =
+            obj.message ?? obj.reason ?? obj.detail ?? obj.description;
+        const prefixParts = [obj.severity, obj.code, obj.field]
+            .filter(
+                (part): part is string =>
+                    typeof part === "string" && part.trim().length > 0
+            )
+            .map((part) => part.trim());
+
+        if (typeof text === "string" && text.trim().length > 0) {
+            return prefixParts.length > 0
+                ? `[${prefixParts.join(" · ")}] ${text.trim()}`
+                : text.trim();
+        }
+        try {
+            return JSON.stringify(raw);
+        } catch {
+            return "";
+        }
+    }
+    return raw == null ? "" : String(raw).trim();
+}
 
 
 export function AuditReviewPanel({
@@ -123,25 +151,27 @@ export function AuditReviewPanel({
 
     const auditIssues = useMemo(() => {
         const items: string[] = [];
-        if (detail?.pending_hitl_prompt?.reason) {
-            items.push(String(detail.pending_hitl_prompt.reason));
-        }
+        const pushUnique = (value: unknown) => {
+            const formatted = formatAuditIssue(value);
+            if (formatted && !items.includes(formatted)) {
+                items.push(formatted);
+            }
+        };
+
+        pushUnique(detail?.pending_hitl_prompt?.reason);
         if (Array.isArray(detail?.pending_hitl_prompt?.issues)) {
             for (const iss of detail.pending_hitl_prompt.issues) {
-                if (iss && !items.includes(String(iss))) {
-                    items.push(String(iss));
-                }
+                pushUnique(iss);
             }
         }
         if (Array.isArray(detail?.validation_report?.issues)) {
             for (const iss of detail.validation_report.issues) {
-                if (iss && !items.includes(String(iss))) {
-                    items.push(String(iss));
-                }
+                pushUnique(iss);
             }
         }
         return items;
     }, [detail]);
+
 
     const updateField = <K extends keyof ExtractedInvoice>(
         key: K,
@@ -272,7 +302,7 @@ export function AuditReviewPanel({
         }
     };
 
-if (isLoading) {
+    if (isLoading) {
         return (
             <section className="flex h-full w-full items-center justify-center border-l border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-slate-900 lg:w-[460px] xl:w-[520px]">
                 <div className="flex flex-col items-center gap-2 text-slate-500 dark:text-slate-400">
