@@ -66,36 +66,50 @@ async def validator_worker(state: DocumentProcessingState) -> dict[str, Any]:
                 )
             )
 
-        # 1. Line-item level and sum math checks (tax-rate aware for pre-tax vs tax-inclusive lines)
+        
+        # 1. Line-item level and sum math checks (discount & tax-rate aware)
         line_items_sum = Decimal("0")
         for idx, item in enumerate(invoice.line_items):
-            qty = _to_dec(item.quantity)
-            price = _to_dec(item.unit_price)
-            line_tot = _to_dec(item.line_total)
+         qty = _to_dec(item.quantity)
+         price = _to_dec(item.unit_price)
+         line_tot = _to_dec(item.line_total)
 
-            if qty > Decimal("0") and price > Decimal("0") and line_tot > Decimal("0"):
-                base_line = (qty * price).quantize(Decimal("0.01"))
-                candidates = {base_line}
-                if item.tax_rate is not None:
-                    rate = _to_dec(item.tax_rate)
-                    with_tax = (base_line * (Decimal("1") + (rate / Decimal("100")))).quantize(
-                        Decimal("0.01")
-                    )
-                    candidates.add(with_tax)
+         if qty > Decimal("0") and price > Decimal("0") and line_tot > Decimal("0"):
+             base_line = (qty * price).quantize(Decimal("0.01"))
+             candidates = {base_line}
 
-                if min(abs(line_tot - cand) for cand in candidates) > _MATH_TOLERANCE:
-                    issues.append(
-                        ValidationIssue(
-                            code="LINE_ITEM_CALC_MISMATCH",
-                            severity="WARNING",
-                            field_name=f"line_items[{idx}].line_total",
-                            message=(
-                                f"Line {idx + 1} ({item.description}): total {line_tot} differs "
-                                f"from expected line total ({base_line})"
-                            ),
-                        )
-                    )
-            line_items_sum += line_tot
+             line_disc = _to_dec(getattr(item, "discount_amount", None) or 0)
+             net_base = max(Decimal("0.00"), (base_line - line_disc).quantize(Decimal("0.01")))
+             candidates.add(net_base)
+
+             line_disc_rate = getattr(item, "discount_rate", None)
+             pct_base = net_base
+             if line_disc_rate is not None:
+                 d_rate = _to_dec(line_disc_rate)
+                 pct_base = (base_line * (Decimal("1") - (d_rate / Decimal("100")))).quantize(
+                     Decimal("0.01")
+                 )
+                 candidates.add(pct_base)
+
+             if item.tax_rate is not None:
+                 rate = _to_dec(item.tax_rate)
+                 tax_mult = Decimal("1") + (rate / Decimal("100"))
+                 for taxable in (base_line, net_base, pct_base):
+                     candidates.add((taxable * tax_mult).quantize(Decimal("0.01")))
+
+             if min(abs(line_tot - cand) for cand in candidates) > _MATH_TOLERANCE:
+                 issues.append(
+                     ValidationIssue(
+                         code="LINE_ITEM_CALC_MISMATCH",
+                         severity="WARNING",
+                         field_name=f"line_items[{idx}].line_total",
+                         message=(
+                             f"Line {idx + 1} ({item.description}): total {line_tot} differs "
+                             f"from expected line total ({base_line})"
+                         ),
+                     )
+                 )
+         line_items_sum += line_tot
 
         subtotal = _to_dec(invoice.subtotal)
         discount = _to_dec(invoice.discount_amount)
@@ -104,18 +118,24 @@ async def validator_worker(state: DocumentProcessingState) -> dict[str, Any]:
 
         base_amount = subtotal if subtotal > Decimal("0") else line_items_sum
         if subtotal > Decimal("0") and invoice.line_items:
-            if abs(subtotal - line_items_sum) > _MATH_TOLERANCE:
-                issues.append(
-                    ValidationIssue(
-                        code="LINE_ITEMS_SUM_MISMATCH",
-                        severity="WARNING",
-                        field_name="subtotal",
-                        message=(
-                            f"Line items sum ({line_items_sum}) differs from "
-                            f"subtotal ({subtotal})"
-                        ),
-                    )
-                )
+         sum_candidates = {
+             subtotal,
+             max(Decimal("0.00"), subtotal - discount),
+             subtotal + tax,
+             max(Decimal("0.00"), subtotal - discount + tax),
+         }
+         if min(abs(line_items_sum - cand) for cand in sum_candidates) > _MATH_TOLERANCE:
+             issues.append(
+                 ValidationIssue(
+                     code="LINE_ITEMS_SUM_MISMATCH",
+                     severity="WARNING",
+                     field_name="subtotal",
+                     message=(
+                         f"Line items sum ({line_items_sum}) differs from "
+                         f"subtotal ({subtotal})"
+                     ),
+                 )
+             )
 
         # 2. Invoice total check + zero/non-positive total guard for non-credit documents
         expected_total = (base_amount - discount + tax).quantize(Decimal("0.01"))
