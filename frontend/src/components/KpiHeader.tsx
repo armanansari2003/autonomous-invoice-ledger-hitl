@@ -94,6 +94,18 @@ export function KpiHeader({
   const apiStats = breakdown.find(
     (c) => (c?.ingest_source ?? "").toUpperCase() === "API_UPLOAD"
   );
+  const emailStats = breakdown.find(
+    (c) => (c?.ingest_source ?? "").toUpperCase() === "EMAIL"
+  );
+
+  const telegramTotal = formatSafeNumber(telegramStats?.total, 0);
+  const apiTotal = formatSafeNumber(apiStats?.total, 0);
+  const emailTotal = formatSafeNumber(emailStats?.total, 0);
+  const otherTotal = Math.max(
+    0,
+    breakdown.reduce((sum, c) => sum + formatSafeNumber(c?.total, 0), 0) -
+    (telegramTotal + apiTotal + emailTotal)
+  );
 
   const totalJobs = formatSafeNumber(analytics?.total_jobs, 0);
   const verifiedCount = formatSafeNumber(analytics?.verified_count, 0);
@@ -103,6 +115,7 @@ export function KpiHeader({
     analytics?.auto_verification_rate,
     0
   );
+
 
   const currencyTotals = Array.isArray(analytics?.currency_totals)
     ? analytics.currency_totals.filter(
@@ -126,10 +139,11 @@ export function KpiHeader({
               Autonomous Ledger &amp; HITL Console
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Phase 2 · Invoice Ingestion, Deterministic Audit &amp; Accountant Review
+              Omnichannel Invoice Ingestion, Deterministic Audit &amp; Accountant Review
             </p>
           </div>
         </div>
+
 
         <div className="flex flex-wrap items-center gap-2">
           {/* System Health Pill */}
@@ -267,15 +281,28 @@ export function KpiHeader({
             <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
               {totalJobs}
             </span>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-right text-[11px] text-slate-500 dark:text-slate-400">
               TG:{" "}
               <strong className="font-semibold text-slate-700 dark:text-slate-200">
-                {formatSafeNumber(telegramStats?.total, 0)}
+                {telegramTotal}
+              </strong>{" "}
+              · Email:{" "}
+              <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                {emailTotal}
               </strong>{" "}
               · Upload:{" "}
               <strong className="font-semibold text-slate-700 dark:text-slate-200">
-                {formatSafeNumber(apiStats?.total, 0)}
+                {apiTotal}
               </strong>
+              {otherTotal > 0 && (
+                <>
+                  {" "}
+                  · Other:{" "}
+                  <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                    {otherTotal}
+                  </strong>
+                </>
+              )}
             </span>
           </div>
         </div>
