@@ -136,7 +136,7 @@ export function AuditReviewPanel({
         [form, initialSnapshot]
     );
 
-        const mathStatus = useMemo(() => {
+    const mathStatus = useMemo(() => {
         const sub = safeNum(form.subtotal, 0);
         const tax = safeNum(form.tax_amount, 0);
         const tot = safeNum(form.total_amount, 0);
@@ -528,13 +528,13 @@ export function AuditReviewPanel({
                         Math Check: Subtotal + Tax ={" "}
                         <strong className="tabular-nums">{mathStatus.expected.toFixed(2)}</strong>
                     </span>
-                                     <span className="font-semibold tabular-nums">
-                     {mathStatus.isZero
-                         ? "Zero Total"
-                         : mathStatus.isBalanced
-                             ? "Balanced ✓"
-                             : `Diff: ${mathStatus.diff.toFixed(2)}`}
-                 </span>
+                    <span className="font-semibold tabular-nums">
+                        {mathStatus.isZero
+                            ? "Zero Total"
+                            : mathStatus.isBalanced
+                                ? "Balanced ✓"
+                                : `Diff: ${mathStatus.diff.toFixed(2)}`}
+                    </span>
 
                 </div>
 
